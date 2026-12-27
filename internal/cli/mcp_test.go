@@ -125,6 +125,26 @@ func TestMCPCheck(t *testing.T) {
 	}
 }
 
+func TestMCPCheckExclude(t *testing.T) {
+	folder := excludeProject(t)
+	text, data, failed := callTool(t, folder, "check_project", map[string]any{
+		"exclude": []string{"examples/**", ".hidden/"},
+	})
+	problems, _ := data["problems"].([]any)
+	if failed || len(problems) != 1 || !strings.Contains(text, "InsecureSkipVerify") {
+		t.Fatalf("check_project with exclude returned unexpected result:\n%s\n%v", text, data)
+	}
+	if file := problems[0].(map[string]any)["file"]; file != "main.go" {
+		t.Fatalf("excluded files must not be checked, got problem in %v", file)
+	}
+
+	text, _, failed = callTool(t, folder, "check_project", map[string]any{
+		"exclude": []string{"[a"},
+	})
+	if !failed || !strings.Contains(text, "invalid --exclude pattern") {
+		t.Fatalf("invalid MCP exclude pattern must fail clearly: %s", text)
+	}
+}
 func TestMCPWrongArguments(t *testing.T) {
 	dir := t.TempDir()
 	for tool, args := range map[string]any{

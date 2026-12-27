@@ -419,7 +419,7 @@ looks up the tested fix instead of guessing. `oopsdex mcp` gives them four tools
 | `explain_error` | Explains an error message, the output of a command, or a log file of the project |
 | `search_handbook` | Finds entries with a few words, like "laravel csrf" |
 | `get_entry` | Returns one entry: the cause and the fix, or the risk and the fix |
-| `check_project` | Finds possible security problems in the code, with file, line, risk and fix |
+| `check_project` | Finds possible security problems in the code, with file, line, risk and fix. It accepts an optional project `path` and `exclude` patterns such as `tests/fixtures/**` or `*.min.js` |
 
 All four only read, use no internet, and only read files in the folder of the project.
 Install Oopsdex first, then add it to your AI tool:
