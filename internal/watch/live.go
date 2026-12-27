@@ -63,7 +63,7 @@ func run(cmd *exec.Cmd, root string, seen *recorder, proxy http.Handler) (Live, 
 	code := make(chan Report, 1)
 	go func() {
 		defer close(code)
-		if report, err := Project(root, seen.services); err == nil && report.Files > 0 {
+		if report, err := Project(root, nil, seen.services); err == nil && report.Files > 0 {
 			code <- report
 		}
 	}()

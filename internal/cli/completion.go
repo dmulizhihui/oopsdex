@@ -11,7 +11,7 @@ import (
 
 // commands are all commands with their own options, for the Tab key.
 var commands = map[string][]string{
-	"explain": {"--json", "--follow"}, "check": {"--json", "--online"}, "watch": {"--json"}, "dashboard": {"--app"},
+	"explain": {"--json", "--follow"}, "check": {"--json", "--online"}, "watch": {"--json", "--exclude"}, "dashboard": {"--app"},
 	"packages": {"--json"}, "run": {"--json", "--log"}, "list": {"--json"}, "mcp": nil, "show": {"--json"}, "update": nil, "status": nil, "scan": nil, "serve": nil,
 	"completion": nil, "help": nil, "version": nil,
 }
@@ -93,7 +93,7 @@ func complete(words, ids []string) []string {
 		}
 	case strings.HasPrefix(word, "-"):
 		all = append([]string{"--help"}, commands[before[0]]...)
-		if before[0] == "check" || before[0] == "dashboard" {
+		if before[0] == "check" || before[0] == "watch" || before[0] == "dashboard" {
 			all = append(all, "--exclude")
 		}
 	case len(before) > 1 && !((before[0] == "show" || before[0] == "list") && len(before) == 2 && before[1] == "--json"):

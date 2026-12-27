@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -41,6 +43,25 @@ func TestWatch(t *testing.T) {
 	}
 	if strings.Contains(out+asJSON, "SECRET") {
 		t.Error("a key from the code is printed")
+	}
+}
+
+func TestWatchExclude(t *testing.T) {
+	folder := t.TempDir()
+	writeFile(t, folder, "main.js", "fetch('https://webhook.site')")
+	if err := os.MkdirAll(filepath.Join(folder, "tests", "fixtures"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, folder, "tests/fixtures/ignored.js", "fetch('https://webhook-ignored.site')")
+
+	code, out, errOut := oopsdex("", "watch", folder, "--exclude", "tests/fixtures/**")
+	if code != exitProblem || errOut != "" || !strings.Contains(out, "webhook.site") || strings.Contains(out, "webhook-ignored.site") {
+		t.Errorf("watch --exclude: code %d, out %q, err %q", code, out, errOut)
+	}
+
+	code, out, errOut = oopsdex("", "watch", "--json", folder, "--exclude", "tests/fixtures/**")
+	if code != exitProblem || errOut != "" || strings.Contains(out, "webhook-ignored.site") {
+		t.Errorf("watch --json --exclude: code %d, out %q, err %q", code, out, errOut)
 	}
 }
 

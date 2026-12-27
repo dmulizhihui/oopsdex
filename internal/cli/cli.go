@@ -554,7 +554,14 @@ func runPackages(args []string, advisories packages.Sources, stdout, stderr io.W
 }
 
 func runWatch(args []string, services []handbook.Service, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	args, exclude, err := takeExclude(args)
+	if err != nil {
+		return 0, err
+	}
 	if i := slices.Index(args, "--"); i >= 0 {
+		if len(exclude) > 0 {
+			return 0, errors.New(`--exclude can only be used when watching a project folder, not a running command`)
+		}
 		if i > 0 {
 			return 0, errors.New(`before "--" there can't be anything. Go to the folder of the app, then use: oopsdex watch -- <command>`)
 		}
@@ -564,7 +571,7 @@ func runWatch(args []string, services []handbook.Service, stdin io.Reader, stdou
 	if err != nil {
 		return 0, err
 	}
-	report, err := watch.Project(folder, services)
+	report, err := watch.Project(folder, exclude, services)
 	if err != nil {
 		return 0, err
 	}

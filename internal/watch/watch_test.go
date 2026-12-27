@@ -33,7 +33,7 @@ func find(t *testing.T, files map[string]string) Report {
 			t.Fatal(err)
 		}
 	}
-	report, err := Project(root, loadServices(t))
+	report, err := Project(root, nil, loadServices(t))
 	if err != nil {
 		t.Fatal(err)
 	}
