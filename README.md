@@ -248,6 +248,17 @@ jobs:
           fail: false   # only show the problems. Without this line, the job fails
 ```
 
+**In pre-commit:** add Oopsdex as a hook to check the whole project before each commit. The hook
+builds Oopsdex from the selected revision and does not pass individual filenames, because the
+security check needs the project folder:
+
+```yaml
+repos:
+  - repo: https://github.com/ultradevx/oopsdex
+    rev: v0.11.0
+    hooks:
+      - id: oopsdex-check
+```
 It downloads the newest version of Oopsdex, and your code stays on the computer of GitHub that
 runs the job. GitHub shows at most 10 problems at their line. The summary of the run has all.
 
@@ -593,3 +604,4 @@ or share your ideas in [Discussions](../../discussions).
 ## License
 
 [MIT](LICENSE)
+

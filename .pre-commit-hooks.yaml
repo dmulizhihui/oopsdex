@@ -1,0 +1,6 @@
+- id: oopsdex-check
+  name: Oopsdex security check
+  description: Find possible security problems in the project before a commit
+  entry: oopsdex check
+  language: golang
+  pass_filenames: false
