@@ -24,7 +24,8 @@ packages` is the exception: it reads lists of packages, and checks them against 
 | `labs/` | Test apps that prove the handbook, and the evidence |
 | `bot/` | Oopsie, the bot of our Discord server |
 | `website/` | Turns the handbook into our website, with one page per entry |
-| `website/browser/` | The part of Oopsdex that the page `check/` runs in the browser |
+| `website/browser/` | The part of Oopsdex that the pages `check/` and `share/` run in the browser |
+| `editors/vscode/` | The extension for VS Code. It starts `oopsdex check` and `oopsdex explain` and shows what they print |
 | `main.go` | Starts the program and builds the handbook into it |
 | `action.yml` | Our GitHub Action. It starts `scripts/action.sh` |
 | `internal/cli/` | The commands and what they print |
@@ -36,6 +37,8 @@ packages` is the exception: it reads lists of packages, and checks them against 
 | `internal/packages/` | Finds the packages of a project that have known security problems |
 | `internal/versions/` | Finds out which versions of languages and databases a project uses |
 | `internal/requests/` | Passes requests on to an app, and hides the secrets in what it shows |
+| `internal/hide/` | Hides secrets in text, by their name or their shape. `requests` and `redact` use it |
+| `internal/redact/` | Hides secrets and personal data in a log, for `oopsdex redact` and the page `share/` |
 | `internal/dashboard/` | Shows errors, security problems and requests in one terminal screen |
 | `internal/mcp/` | A small server for the Model Context Protocol, so that AI tools can call `oopsdex mcp` |
 | `internal/project/` | Reads a project's own code, and knows its frameworks |
@@ -113,6 +116,13 @@ projects, because false alarms make people stop reading.
 
 `mistakes_test.go` in `internal/check` has a list of typical mistakes. It shows how many we
 find, and fails if one is no longer found.
+
+`check --fix` is in `fix.go` in `internal/check`. A check may have a `fix` in the handbook, only
+for a change that is right in every project. The report has it for each line it fits. `Fixes`
+reads each file again and changes only those lines, and only if they are still the same. It
+leaves out a whole file if one of its lines can't be fixed, and files outside the project or
+behind a link. The file is then written to a new file first, and renamed. Without `--force`,
+`internal/cli` only lets it change files that `git status` says are committed.
 
 `--exclude` is in `internal/project/exclude.go`. Every walk of `check` and `dashboard` goes
 through it, so what is left out isn't counted anywhere. `packages`, `watch`, `scan` and `mcp`
@@ -241,7 +251,7 @@ same twice. Releases and new tasks come from `scripts/discord.sh`.
 
 ## How the check on the website works
 
-The page [check/](https://ultradevx.github.io/oopsdex/check/) runs `internal/check` and
+The page [check/](https://oopsdex.ultradevx.dev/check/) runs `internal/check` and
 `internal/packages` in the browser. Nothing is written twice, so a new security check is there
 a few minutes after the merge. It finds the same as in the terminal, if people open the main
 folder of a project: a browser can't see a `.git` or `.gitignore` in a folder above.

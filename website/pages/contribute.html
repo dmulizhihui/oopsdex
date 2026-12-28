@@ -1,0 +1,40 @@
+{{define "main"}}
+<section class="hero board-top" id="top">
+<div class="wide">
+<h1>Help build Oopsdex</h1>
+{{template "face"}}
+<p class="lead">Pick a task that fits what you know. Each one says why it matters, where to start in the code, and when it's done.</p>
+{{if .Site.Tasks}}<!-- page.js shows the filters, because they do nothing without it. -->
+<div class="filters" hidden>
+<div class="filter" role="group" aria-label="How hard"><span>How hard</span><button type="button" data-level="" aria-pressed="true">All</button><button type="button" data-level="easy">Easy</button><button type="button" data-level="medium">Medium</button><button type="button" data-level="hard">Hard</button><button type="button" data-level="expert">Expert</button></div>
+<div class="filter" role="group" aria-label="What you know"><span>What you know</span><button type="button" data-skill="" aria-pressed="true">All</button><button type="button" data-skill="go">Go</button><button type="button" data-skill="web">Website</button><button type="button" data-skill="tests">Test apps</button><button type="button" data-skill="tools">Tools</button><button type="button" data-skill="nocode">No Go needed</button></div>
+<div class="filter" role="group" aria-label="Kind"><span>Kind</span><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="code">Code</button><button type="button" data-kind="error">Add an error</button><button type="button" data-kind="check">Add a security check</button></div>
+</div>
+{{end}}</div>
+</section>
+<div class="wide board">
+<ol class="steps">
+<li><strong>Pick a task.</strong> <span>Tap it to read all of it on GitHub.</span></li>
+<li><strong>Write a comment on it,</strong> <span>so that nobody else starts the same one.</span></li>
+<li><strong>Open a pull request.</strong> <span><a href="https://github.com/ultradevx/oopsdex/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> sets you up in minutes.</span></li>
+<li><strong>Get a review,</strong> <span>usually within a day, and your picture on our start page.</span></li>
+</ol>
+<p id="shown" role="status">{{with .Site.Board}}{{count (len .) "open task" "open tasks"}}{{end}}</p>
+{{with .Site.Board}}
+<ul class="board-list">
+{{range .}}{{template "task-row" .}}{{end}}</ul>
+<p class="empty" hidden>No open task fits all of these filters. Try another one, or <a href="https://discord.gg/KgAMnmDbje">ask us on Discord</a> what you could do.</p>
+<p class="more" hidden><button type="button" id="all">Show all</button></p>
+{{else}}
+<p class="taken">The open tasks are <a href="https://github.com/ultradevx/oopsdex/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22">on GitHub</a>.</p>
+{{end}}{{with .Site.TakenTasks}}<p class="taken">{{count . "more task is" "more tasks are"}} taken right now: somebody works on them.</p>
+{{end}}<p class="taken">Do you know an error that isn't here yet? <a href="https://github.com/ultradevx/oopsdex/blob/main/CONTRIBUTING.md#adding-an-error">Add it to the handbook</a>. Questions? Ask on the task, or <a href="https://discord.gg/KgAMnmDbje">on our Discord</a>.</p>
+</div>
+{{with .Site.People}}<section class="wide people">
+<h2>Made by developers like you</h2>
+<ul>
+{{range .}}<li><a href="https://github.com/{{.Name}}"><img src="{{$.Root}}{{.Picture}}" alt="" width="76" height="76" loading="lazy">{{.Name}}</a></li>
+{{end}}<li><a href="#top"><span class="you" aria-hidden="true">+</span>You?</a></li>
+</ul>
+</section>
+{{end}}{{end}}

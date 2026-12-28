@@ -26,7 +26,7 @@
 <link rel="preload" href="{{.Root}}fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{.Root}}style.css">
 <script type="module" src="{{.Root}}page.js"></script>
-{{if .Policy}}<script type="module" src="report.js"></script>
+{{with .Script}}<script type="module" src="{{.}}"></script>
 {{end}}</head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
@@ -43,8 +43,9 @@
 <a href="{{.Root}}check/"{{if .In "check/"}} aria-current="page"{{end}}>Check</a>
 <a href="{{.Root}}errors/"{{if .In "errors/"}} aria-current="page"{{end}}>Errors</a>
 <a href="{{.Root}}security/"{{if .In "security/"}} aria-current="page"{{end}}>Security</a>
-<a href="{{.Root}}news/"{{if .In "news/"}} aria-current="page"{{end}}>News</a>
 <a href="{{.Root}}install/"{{if .In "install/"}} aria-current="page"{{end}}>Install</a>
+<a href="{{.Root}}contribute/"{{if .In "contribute/"}} aria-current="page"{{end}}>Contribute</a>
+<a href="{{.Root}}news/"{{if .In "news/"}} aria-current="page"{{end}}>News</a>
 <!-- On a phone, these two are only at the end of the page. -->
 <a class="far" href="https://discord.gg/KgAMnmDbje">Discord</a>
 <a class="far" href="https://github.com/ultradevx/oopsdex">GitHub</a>
@@ -56,7 +57,7 @@
 </main>
 <footer>
 <div class="wide">
-<p>Free and <a href="https://github.com/ultradevx/oopsdex">open source on GitHub</a>, written by developers like you. <a href="https://github.com/ultradevx/oopsdex/blob/main/CONTRIBUTING.md">Add an error you solved</a>, or <a href="https://discord.gg/KgAMnmDbje">talk to us on Discord</a>.</p>
+<p>Free and <a href="https://github.com/ultradevx/oopsdex">open source on GitHub</a>, written by developers like you. <a href="{{.Root}}contribute/">Help build it</a>, or <a href="https://discord.gg/KgAMnmDbje">talk to us on Discord</a>.</p>
 <p>No cookies, no ads, no tracking. <a href="{{.Root}}privacy/">Privacy</a></p>
 </div>
 </footer>

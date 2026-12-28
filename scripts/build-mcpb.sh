@@ -26,7 +26,7 @@ jq -n --arg version "${version#v}" '{
   long_description: "Oopsdex is a handbook of errors and security problems, written and tested by developers. Claude can explain an error or a log with it, search it, and check the code of your project for possible security problems like SQL injection or passwords in the code. It only reads, needs no internet, and only reads the files of the project folder that you choose.",
   author: { name: "The Oopsdex contributors", url: "https://github.com/ultradevx/oopsdex" },
   repository: { type: "git", url: "https://github.com/ultradevx/oopsdex" },
-  homepage: "https://ultradevx.github.io/oopsdex/",
+  homepage: "https://oopsdex.ultradevx.dev/",
   documentation: "https://github.com/ultradevx/oopsdex#in-your-ai-tools-mcp",
   support: "https://github.com/ultradevx/oopsdex/issues",
   icon: "icon.png",
@@ -56,7 +56,8 @@ jq -n --arg version "${version#v}" '{
     { name: "explain_error", description: "Explains an error message, the output of a command, or a log file, with the cause and a tested fix." },
     { name: "search_handbook", description: "Finds errors, security checks and services in the handbook with a few words." },
     { name: "get_entry", description: "Returns one entry of the handbook: the cause and the fix, or the risk and the fix." },
-    { name: "check_project", description: "Finds possible security problems in the code of the project, with file, line, risk and fix." }
+    { name: "check_project", description: "Finds possible security problems in the code of the project, with file, line, risk and fix." },
+    { name: "redact", description: "Hides the passwords, keys, tokens, email addresses and public IP addresses of a log, before it is shared." }
   ],
   compatibility: { platforms: ["darwin", "win32", "linux"] }
 }' > "$work/manifest.json"

@@ -14,7 +14,7 @@
 <div id="result" class="hits" hidden><p role="status"></p><ul></ul></div>
 <noscript><p class="note">The box needs JavaScript. You can also choose your error from <a href="errors/">the list</a>.</p></noscript>
 <p class="try">Or look at one: <a href="errors/js/npm/eresolve/">npm ERESOLVE</a> <a href="errors/js/blocked-by-cors/">CORS policy</a> <a href="errors/git/permission-denied-publickey/">Permission denied (publickey)</a></p>
-<p class="more"><a href="check/">Check your whole project for security problems</a></p>
+<p class="more"><a href="check/">Check your whole project for security problems</a> or <a href="share/">share a log without its secrets</a></p>
 </div>
 </section>
 <section class="ink">
@@ -62,11 +62,20 @@
 {{end}}</ul>
 <p>There are also <a href="security/">{{len .Site.Checks}} security checks</a> that show risky code and how to write it safely.</p>
 </section>
-{{with .Site.People}}<section class="wide people">
+{{with .Site.Board}}<section class="ink join">
+<div class="wide">
+<h2>Help build Oopsdex</h2>
+<p>{{count (len .) "open task" "open tasks"}}, from one Markdown file to a plugin for your editor. These are easy:</p>
+<ul class="board-list">
+{{range $.Site.Few ($.Site.OpenTasks "code" "small") 3}}{{template "task-row" .}}{{end}}</ul>
+<p><a class="button" href="contribute/">See all open tasks</a></p>
+</div>
+</section>
+{{end}}{{with .Site.People}}<section class="wide people">
 <h2>Made by developers like you</h2>
 <ul>
 {{range .}}<li><a href="https://github.com/{{.Name}}"><img src="{{.Picture}}" alt="" width="76" height="76" loading="lazy">{{.Name}}</a></li>
-{{end}}<li><a href="https://github.com/ultradevx/oopsdex/contribute"><span class="you" aria-hidden="true">+</span>You?</a></li>
+{{end}}<li><a href="contribute/"><span class="you" aria-hidden="true">+</span>You?</a></li>
 </ul>
 <p>Did you solve an error today? Add it, and you are here a few minutes after the merge.</p>
 </section>

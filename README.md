@@ -13,14 +13,14 @@ outside addresses that it talks to.
 > 🚧 **Early stage.** `oopsdex explain`, `run`, `check`, `packages`, `watch` and `dashboard` work, and the
 > handbook is small but growing. [Add an error you have solved](CONTRIBUTING.md#adding-an-error).
 
-**[Paste your error](https://ultradevx.github.io/oopsdex/)** or **[check your project](https://ultradevx.github.io/oopsdex/check/)** on our website, without installing anything. Your code stays on your device.
+**[Paste your error](https://oopsdex.ultradevx.dev/)** or **[check your project](https://oopsdex.ultradevx.dev/check/)** on our website, without installing anything. Your code stays on your device.
 **[Join us on Discord](https://discord.gg/KgAMnmDbje)** to ask questions, share an error or build with us.
 
 <p align="center"><img src="docs/demos/oopsdex.gif" width="880" alt="Oopsdex in a terminal. First it explains a pasted database error of Laravel. Then it runs npm run build, which fails, and explains why below the output. Then it watches the log of a running app and explains each new error once. Last, it finds an SQL injection in a small project."></p>
 
 ## Install
 
-The [install page](https://ultradevx.github.io/oopsdex/install/) has one command for each system.
+The [install page](https://oopsdex.ultradevx.dev/install/) has one command for each system.
 
 **Download it** (you don't need Go):
 
@@ -58,6 +58,9 @@ npm run build 2>&1 | oopsdex explain         # what a command prints
 oopsdex explain "npm error code ERESOLVE"    # an error you paste
 oopsdex explain "circular import"            # or search with a few words
 oopsdex explain --follow storage/logs/laravel.log   # new errors, while your app is running
+oopsdex redact app.log --output safe.log     # the log without its secrets, to share it
+
+oopsdex doctor                               # everything at once: one line for each part of your project
 
 oopsdex check                                # possible security problems in this folder
 oopsdex check path/to/project                # or in another one
@@ -77,6 +80,7 @@ oopsdex list laravel                         # only one stack
 oopsdex list --json                          # array of id, title and kind (error, security or service)
 oopsdex list php --json                      # the same fields for one stack
 oopsdex show missing-app-key                 # one entry
+oopsdex show missing-app-key --open          # the same, and open its page in the browser
 
 oopsdex update                               # is there a newer version? (needs internet)
 ```
@@ -187,6 +191,87 @@ $ oopsdex explain storage/logs/laravel.log
 - **Runs on your computer.** The handbook is built into the program, so
   `explain` works offline. Your logs never leave your machine.
 
+### Everything at once
+
+`oopsdex doctor` looks at your project from every side that Oopsdex knows, and gives one line
+for each. Below each problem, it names the command that shows the details:
+
+```
+$ oopsdex doctor
+my-shop: Laravel, PHP
+
+✗ Code       1 possible security problem: A variable is put directly into an SQL query
+             → oopsdex check
+! Logs       1 known error in storage/logs/laravel.log
+             → oopsdex explain storage/logs/laravel.log
+✓ Addresses  the code talks to no outside address
+✗ Packages   1 package with known security problems, like lodash 4.17.15
+             → oopsdex packages
+! Versions   PHP 8.1 gets no more security fixes
+             → oopsdex check --online
+✓ Services   Stripe and Docker Hub are up
+✓ Oopsdex    you have the newest version, v0.16.0
+
+2 problems and 2 warnings. The command below each one shows the details.
+```
+
+- **✗ is a problem** to fix: risky code, packages or versions with known security problems,
+  or a service that is down. **!** is a warning: errors in a log (which can be old), an
+  outside address to look at, an old version without fixes, or an old copy of Oopsdex.
+- `--offline` leaves out the four areas that need the internet. It never sends your code: only
+  the names and versions of your packages go to OSV.dev and Packagist, as with
+  `oopsdex packages`.
+- `--exclude` leaves out folders, like `check`. `--json` is for scripts. It exits with 1 if
+  there is a problem, and with 0 for warnings, so it also works in CI.
+
+To put the report in a GitHub Actions job summary, use `--markdown` instead of `--json`.
+The table has one row per area. The exit code stays the same.
+
+```sh
+oopsdex doctor --markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+### Share a log without its secrets
+
+Before you paste a log into an issue, a chat or an AI tool, let Oopsdex hide what others
+shouldn't see. [On our website](https://oopsdex.ultradevx.dev/share/), it works in your
+browser without installing anything, and with the program:
+
+```sh
+oopsdex redact storage/logs/laravel.log --output safe.log
+```
+
+```
+Login failed for ana@shop.io from 85.12.34.56     →  Login failed for [email-1] from [ip-1]
+DATABASE_URL=postgresql://shop:Winter24@10.0.0.5   →  DATABASE_URL=postgresql://shop:[hidden]@10.0.0.5
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...       →  Authorization: Bearer [hidden]
+open '/home/ana/shop/.env'                         →  open '/home/[user]/shop/.env'
+```
+
+- **It hides** passwords, keys and tokens (by their name, like `password=`, or by their shape,
+  like `sk_live_...` or `AKIA...`), private keys, email addresses, public IP addresses and
+  user names in paths. A secret that it found is also hidden where it comes again without a
+  name.
+- **The same address gets the same name,** like `[email-1]`, so you still see that the same
+  visitor came back.
+- **It keeps what helps to find the error:** private and local addresses like `127.0.0.1` or
+  `10.0.0.5`, and every error message. `oopsdex explain safe.log` explains it as before.
+- **You can keep a clue.** Sometimes the IP address of a blocked visitor is exactly what you
+  need. `--keep` takes a list of `ips`, `emails` and `users` (user names in paths):
+
+  ```sh
+  oopsdex redact app.log --keep ips
+  oopsdex redact app.log --keep ips,emails
+  ```
+
+  Passwords, keys and tokens are always hidden.
+- **It never changes the log itself**, and it sends nothing anywhere. At the end, it says
+  what it hid. Read the result before you share it: Oopsdex can miss secrets that it doesn't
+  know.
+- Without `--output`, it prints the result, also for what you pipe in:
+  `cat app.log | oopsdex redact`. On Windows, use `--output` rather than `>`, which writes
+  another encoding in PowerShell.
+
 ## Security checks
 
 ```
@@ -212,7 +297,7 @@ Looked for passwords and keys in 9 other files too.
 There are checks for Laravel/PHP, Node.js/React, Django/Python, Go and Rust, for problems
 like SQL injection, unescaped HTML and system commands built from input.
 
-**[Do the same in your browser](https://ultradevx.github.io/oopsdex/check/)**, without installing
+**[Do the same in your browser](https://oopsdex.ultradevx.dev/check/)**, without installing
 anything. Open a folder, a ZIP or a file like `package-lock.json`. Your code stays on your device:
 
 ![The page shows an AWS key in the code, with the key hidden, the risk and the fix](docs/check.png)
@@ -234,6 +319,30 @@ tells you. It only reads the files as they are now, not the old commits.
 comes from, so some results are fine, and it misses problems that it has no pattern
 for. "Nothing found" doesn't mean that an app is secure. If a result is fine, add a
 comment to the line: `oopsdex:ignore` and the reason.
+
+**Fix it by itself:** for a few problems, the fix is always the same and always right, like a
+certificate check that is switched off. `oopsdex check` shows these with `Fix it:`, and
+`--fix` makes the change:
+
+```
+$ oopsdex check --fix --dry-run
+--- a/src/api.js
++++ b/src/api.js
+@@ -12 +12 @@ Check the certificate again
+-const agent = new https.Agent({ rejectUnauthorized: false });
++const agent = new https.Agent({ rejectUnauthorized: true });
+
+--fix would change 1 line in 1 file. Nothing was changed.
+```
+
+- Without `--dry-run`, it changes the lines and then shows what is left, like `oopsdex check`.
+  The exit code is about what is left.
+- It only changes files that Git has as they are, so you can see each change with `git diff`
+  and undo it. Commit first, or add `--force`.
+- It only changes the lines that `check` reports, and never files outside the folder, links,
+  or lines with `oopsdex:ignore`. Each file keeps its line endings and permissions.
+- Where the right fix depends on your project, like SQL injection, it changes nothing. The
+  fix is in the result, as before.
 
 **Leave out files and folders**, like examples with unsafe code on purpose. Give `--exclude`
 once for each pattern, to `check` or `dashboard`:
@@ -274,6 +383,27 @@ jobs:
 
 It downloads the newest version of Oopsdex, and your code stays on the computer of GitHub that
 runs the job. GitHub shows at most 10 problems at their line. The summary of the run has all.
+
+**Before every commit, with [pre-commit](https://pre-commit.com):** put this into
+`.pre-commit-config.yaml` in the main folder of your project, then run `pre-commit install` once:
+
+```yaml
+repos:
+  - repo: https://github.com/ultradevx/oopsdex
+    rev: v0.17.0   # the Oopsdex version to use. v0.16.0 and older have no hook
+    hooks:
+      - id: oopsdex-check
+        # args: [--exclude, "examples/**"]   # leave out files and folders
+```
+
+A commit stops when `oopsdex check` finds a possible problem. You don't need to install
+Oopsdex: pre-commit builds it the first time.
+
+- It checks the whole project, not only the files in your commit. So an old problem, or one in
+  a new file that you haven't added to Git, also stops the commit.
+- A password or key in a file that `.gitignore` leaves out doesn't stop it.
+- Your project needs code in a language that Oopsdex can check. If there is none, the commit
+  stops with a message.
 
 ## Packages with known problems
 
@@ -432,20 +562,43 @@ app answered, laid out to be read:
 Scripts, styles and images are left out unless they fail. Requests that a page sends
 straight to another address, like an API on another port, don't appear.
 
+## In VS Code
+
+The [Oopsdex extension](editors/vscode) underlines possible security problems in your code
+while you write it, with the risk and the fix. To explain an error, select it, right-click and
+choose **Oopsdex: Explain this error**: the cause and the fix open next to your code. It uses
+the program, so install Oopsdex first.
+
+Get it on the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=ultradevx.oopsdex),
+or search for "Oopsdex" in the Extensions view of VS Code, or run:
+
+```sh
+code --install-extension ultradevx.oopsdex
+```
+
+In VSCodium, Cursor and Windsurf, search for "Oopsdex" in the Extensions view too: it's on
+[Open VSX](https://open-vsx.org/extension/ultradevx/oopsdex).
+
+To try it, open the [`examples`](examples) folder: it has one small, real file for each
+security check, in every language Oopsdex knows.
+
+[editors/vscode](editors/vscode) has the settings and other ways to install it.
+
 ## In your AI tools (MCP)
 
 AI tools like Claude Code, Cursor, VS Code, Codex and Gemini CLI can use the handbook directly, through the
 [Model Context Protocol](https://modelcontextprotocol.io). When your build fails, the AI then
-looks up the tested fix instead of guessing. `oopsdex mcp` gives them four tools:
+looks up the tested fix instead of guessing. `oopsdex mcp` gives them five tools:
 
 | Tool | What it does |
 | --- | --- |
 | `explain_error` | Explains an error message, the output of a command, or a log file of the project |
 | `search_handbook` | Finds entries with a few words, like "laravel csrf" |
 | `get_entry` | Returns one entry: the cause and the fix, or the risk and the fix |
-| `check_project` | Finds possible security problems in the code, with file, line, risk and fix |
+| `check_project` | Finds possible security problems in the code, with file, line, risk and fix. Its optional `exclude` leaves out files and folders, like `oopsdex check --exclude` |
+| `redact` | Hides the passwords, keys, emails and public IP addresses of a log, before the AI shares it |
 
-All four only read, use no internet, and only read files in the folder of the project.
+All five only read, use no internet, and only read files in the folder of the project.
 Install Oopsdex first, then add it to your AI tool:
 
 **Claude Code**, in the folder of your project:
@@ -506,7 +659,7 @@ In Codex: `codex mcp add oopsdex --url https://oopsie.oopsdex.workers.dev/mcp`. 
 `gemini mcp add --transport http oopsdex https://oopsie.oopsdex.workers.dev/mcp`. The online version has
 `explain_error`, `search_handbook`, `get_entry` and `check_code`, which checks a piece of code that
 you give it. It can't read your files, so it has no `check_project`. What you send goes to our
-server on Cloudflare, which saves nothing: see [privacy](https://ultradevx.github.io/oopsdex/privacy/).
+server on Cloudflare, which saves nothing: see [privacy](https://oopsdex.ultradevx.dev/privacy/).
 
 If the AI tool can't find `oopsdex`, write its whole path in `command`, like
 `/usr/local/bin/oopsdex`. Like the skills below, the AI tool sends what the tools return to
@@ -530,6 +683,7 @@ If you use [Claude Code](https://code.claude.com), it can use Oopsdex for you:
 | [`fix-build`](skills/fix-build/SKILL.md) | Runs a failing build, test or install, fixes each error, and runs it again until it passes |
 | [`check-changes`](skills/check-changes/SKILL.md) | Checks only what you changed for security problems and passwords, before a commit or pull request |
 | [`explain-ci`](skills/explain-ci/SKILL.md) | Finds out why a GitHub Actions run failed, from its log |
+| [`share-log`](skills/share-log/SKILL.md) | Hides the secrets of a log before it goes into an issue, a pull request or a chat |
 
 Claude picks the right one when you ask, for example "why does this fail?". You can
 also start one yourself: `/oopsdex:security-check`. The skills include the handbook, so
@@ -571,9 +725,11 @@ the app before and after the fix. **[See the evidence](labs/evidence/README.md).
 
 - [x] `oopsdex explain`: finds and explains errors in logs, command output or pasted text, also while an app is running
 - [x] `oopsdex run`: runs a command, and explains its errors when it fails
-- [x] [Errors](https://ultradevx.github.io/oopsdex/errors/) for Laravel, PHP, JavaScript, Node, npm, Python, Docker, Git and Go
-- [x] `oopsdex check`: [security checks](https://ultradevx.github.io/oopsdex/security/) for Laravel/PHP, Node.js/React, Django/Python, Go and Rust, and passwords and keys in every language
-- [x] `oopsdex check --online`: also versions of languages and databases with [known security problems](https://ultradevx.github.io/oopsdex/news/), or without support
+- [x] `oopsdex redact`: the log without its secrets, to share it
+- [x] `oopsdex doctor`: everything about a project in one view
+- [x] [Errors](https://oopsdex.ultradevx.dev/errors/) for Laravel, PHP, JavaScript, Node, npm, Python, Docker, Git and Go
+- [x] `oopsdex check`: [security checks](https://oopsdex.ultradevx.dev/security/) for Laravel/PHP, Node.js/React, Django/Python, Go and Rust, and passwords and keys in every language
+- [x] `oopsdex check --online`: also versions of languages and databases with [known security problems](https://oopsdex.ultradevx.dev/news/), or without support
 - [x] `oopsdex packages`: known security problems in the packages that a project installs
 - [x] `oopsdex watch`: the outside addresses in your code, and the ones that your app
   contacts while it runs
@@ -581,15 +737,15 @@ the app before and after the fix. **[See the evidence](labs/evidence/README.md).
   terminal screen, with secrets hidden
 - [x] [Test apps](labs) for Laravel, Node.js and React, Django, Flask, Go, Rust, and Git, which prove the handbook with real errors and real attacks
 - [x] A GitHub Action that shows the results of `oopsdex check` in every pull request
-- [x] Seven skills for Claude Code
+- [x] Eight skills for Claude Code
 - [x] `oopsdex mcp`: the handbook and the security check in AI tools like Claude Code, Cursor, VS Code, Codex and Gemini CLI
+- [x] [An extension for VS Code](editors/vscode) that shows the security problems in the editor and explains errors
 - [x] Downloads for Windows, macOS and Linux
-- [x] [A website](https://ultradevx.github.io/oopsdex/) with one page per error and security check
-- [x] [A news page](https://ultradevx.github.io/oopsdex/news/) with new versions and security problems, checked every hour
-- [x] [The same security check in the browser](https://ultradevx.github.io/oopsdex/check/), also on a phone
+- [x] [A website](https://oopsdex.ultradevx.dev/) with one page per error and security check
+- [x] [A news page](https://oopsdex.ultradevx.dev/news/) with new versions and security problems, checked every hour
+- [x] [The same security check in the browser](https://oopsdex.ultradevx.dev/check/), also on a phone
 
-**Later:** translations, hiding secrets when you share a log, and an integration with
-VS Code.
+**Later:** translations.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it all fits together.
 Have an opinion on what should come first? Tell us in
@@ -609,8 +765,9 @@ oopsdex serve                       # the same as a web page at http://localhost
 
 ## Contributing
 
-All contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md),
-look for issues labeled
+All contributions are welcome. [Help build Oopsdex](https://oopsdex.ultradevx.dev/contribute/)
+lists the open tasks for your first pull request, the bigger ones, and the errors that are
+waiting. Start with [CONTRIBUTING.md](CONTRIBUTING.md), look for issues labeled
 [`good first issue`](../../issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
 or share your ideas in [Discussions](../../discussions).
 

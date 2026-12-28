@@ -1,0 +1,11 @@
+# Only what the extension needs goes into the .vsix: package.json, extension.js,
+# oopsdex.js, README.md, CHANGELOG.md, LICENSE, the icon and the Getting Started media.
+**
+!package.json
+!extension.js
+!oopsdex.js
+!README.md
+!CHANGELOG.md
+!LICENSE
+!images/icon.png
+!media/**

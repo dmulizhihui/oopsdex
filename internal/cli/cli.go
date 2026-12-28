@@ -44,18 +44,29 @@ Usage:
                                    like: oopsdex run -- npm run build
                                    --log also explains the errors that the command added to
                                    this log, like storage/logs/laravel.log
+  oopsdex redact <file>            the log without passwords, keys, emails and public IP
+                                   addresses, to share it. --output safe.log writes a file.
+                                   --keep ips,emails,users leaves those in
+  oopsdex doctor [folder]          one line for each thing Oopsdex knows: code, logs, packages,
+                                   versions, services. --offline leaves out what needs internet
+                                   --markdown prints a table for a GitHub job summary
   oopsdex check [folder]           find possible security problems and passwords in your code
   oopsdex check --online           also old versions of PHP, Node.js, PostgreSQL and others.
                                    It downloads our list of news, and sends nothing
   oopsdex check --exclude <pattern>
                                    leave out files and folders, like --exclude "examples/**".
                                    Give it once for each pattern. dashboard has it too
+  oopsdex check --fix [folder]     also fix the problems whose fix is always right, like a
+                                   certificate check that is off. It changes only files that
+                                   Git has as they are, so you can undo it. --force changes
+                                   the others too. --dry-run only shows the changes
   oopsdex watch [folder]           list the outside addresses in your code
   oopsdex watch -- <command>       start your app and show which ones it contacts
   oopsdex dashboard [folder]       errors and security problems in one terminal screen
   oopsdex dashboard --app 8000     also the requests to your app on this port
   oopsdex list [stack] [--json]    list everything in the handbook
-  oopsdex show <id>                show one handbook entry
+  oopsdex show <id> [--open]       show one handbook entry. --open also opens its page
+                                   on the website, and prints the address if no browser opens
   oopsdex mcp [folder]             let AI tools like Claude Code, Codex or Cursor use the
                                    handbook and the security check. The README says how
   oopsdex update                   is there a newer version? (needs internet)
@@ -74,14 +85,16 @@ Outage check (needs internet):
 
 Options:
   --json                           print the result of explain, check, watch, packages,
-                                   list or show as JSON. run prints it to standard error,
+                                   doctor, list or show as JSON. run prints it to standard error,
                                    after the output of the command, and only if that fails
   --version, --help
 
 Exit codes:
   explain   0 = explained, 1 = no known error found
   run       the exit code of the command
-  check     0 = nothing found, 1 = possible problems found
+  redact    0 = done
+  doctor    0 = no problem (warnings are fine), 1 = a problem
+  check     0 = nothing found, 1 = possible problems found (with --fix: left after it)
   watch     0 = fine, 1 = there is an address that you should look at
             with a command: the exit code of the command, if it fails
   packages  0 = nothing found, 1 = known security problems found
@@ -103,12 +116,14 @@ const logPause = 500 * time.Millisecond
 // App is the whole program. What it needs from outside is a field, so tests can
 // run it without a terminal.
 type App struct {
-	Handbook   fs.FS            // contains the handbook/ folder
-	Program    update.Program   // this copy of Oopsdex
-	Releases   string           // the address that leads to the newest release
-	Advisories packages.Sources // who knows the security problems of packages
-	News       string           // the address of the news about versions
-	Wait       func() bool      // called by explain --follow until it returns false. nil = half a second, until Ctrl+C
+	Handbook   fs.FS                                    // contains the handbook/ folder
+	Program    update.Program                           // this copy of Oopsdex
+	Releases   string                                   // the address that leads to the newest release
+	Advisories packages.Sources                         // who knows the security problems of packages
+	News       string                                   // the address of the news about versions
+	Wait       func() bool                              // called by explain --follow until it returns false. nil = half a second, until Ctrl+C
+	Status     func([]outage.Detection) []outage.Result // asks if services are down, for doctor. nil = their status pages
+	Browse     func(string) error                       // opens an address in the browser, for show --open. nil = the browser of this system
 	Stdin      io.Reader
 	Stdout     io.Writer
 	Stderr     io.Writer
@@ -170,7 +185,7 @@ func (a App) Run(args []string) int {
 		}
 		return code
 
-	case "explain", "run", "check", "watch", "dashboard", "list", "show", "mcp", "__complete":
+	case "explain", "run", "redact", "doctor", "check", "watch", "dashboard", "list", "show", "mcp", "__complete":
 		entries, err := handbook.LoadErrors(a.Handbook)
 		if err != nil {
 			return fail(err)
@@ -193,6 +208,11 @@ func (a App) Run(args []string) int {
 			}
 		case "run":
 			code, err = runRun(args, entries, stdin, stdout, stderr)
+		case "redact":
+			code, err = runRedact(args, checks, stdin, stdout, stderr)
+		case "doctor":
+			code, err = runDoctor(args, doctor{entries: entries, checks: checks, services: services, program: a.Program,
+				releases: a.Releases, advisories: a.Advisories, news: a.News, status: a.Status}, stdout)
 		case "check":
 			code, err = runCheck(args, checks, a.News, stdout)
 		case "watch":
@@ -202,7 +222,7 @@ func (a App) Run(args []string) int {
 		case "list":
 			code, err = runList(args, entries, checks, services, stdout)
 		case "show":
-			code, err = runShow(args, entries, checks, services, stdout)
+			code, err = runShow(args, entries, checks, services, a.Browse, stdout)
 		case "mcp":
 			code, err = runMCP(args, a.Program.Version, entries, checks, services, stdin, stdout, stderr)
 		case "__complete":
@@ -430,16 +450,35 @@ func folderAndJSON(cmd string, args []string) (folder string, asJSON bool, err e
 	return folder, asJSON, err
 }
 
+// takeFlags sets the options that are in the arguments, and returns the other arguments.
+func takeFlags(args []string, flags map[string]*bool) []string {
+	var rest []string
+	for _, a := range args {
+		if f, ok := flags[a]; ok {
+			*f = true
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	return rest
+}
+
 func runCheck(args []string, checks []handbook.Check, newsAddress string, stdout io.Writer) (int, error) {
 	args, exclude, err := takeExclude(args)
 	if err != nil {
 		return 0, err
 	}
-	online := slices.Contains(args, "--online")
-	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--online" })
+	var online, fix, dryRun, force bool
+	args = takeFlags(args, map[string]*bool{"--online": &online, "--fix": &fix, "--dry-run": &dryRun, "--force": &force})
 	folder, asJSON, err := folderAndJSON("check", args)
 	if err != nil {
 		return 0, err
+	}
+	switch {
+	case (dryRun || force) && !fix:
+		return 0, errors.New("--dry-run and --force only work with --fix, like: oopsdex check --fix --dry-run")
+	case fix && asJSON:
+		return 0, errors.New(`--fix and --json don't work together. --json shows each fix as "autofix"`)
 	}
 
 	report, err := check.ProjectExcept(folder, exclude, checks)
@@ -464,6 +503,23 @@ func runCheck(args []string, checks []handbook.Check, newsAddress string, stdout
 			hint = ". --exclude left out part of the folder, so look at your patterns"
 		}
 		return 0, fmt.Errorf("found no code in %s that Oopsdex can check. It knows %s%s", folder, check.Languages(checks), hint)
+	}
+	if fix {
+		fixed, err := runFix(stdout, folder, report, checks, dryRun, force)
+		if err != nil {
+			return 0, err
+		}
+		if dryRun {
+			if len(report.Findings) > 0 {
+				return exitProblem, nil
+			}
+			return exitOK, nil
+		}
+		if fixed {
+			if report, err = check.ProjectExcept(folder, exclude, checks); err != nil {
+				return 0, err
+			}
+		}
 	}
 	code := exitOK
 	if len(report.Findings) > 0 {
@@ -727,13 +783,17 @@ func runList(args []string, entries []handbook.Entry, checks []handbook.Check, s
 	return exitOK, nil
 }
 
-func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, services []handbook.Service, stdout io.Writer) (int, error) {
-	asJSON := false
+// runShow prints one entry. With --open it also opens its page on the website, with browse,
+// or with the browser of this system if browse is nil.
+func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, services []handbook.Service, browse func(string) error, stdout io.Writer) (int, error) {
+	asJSON, open := false, false
 	var names []string
 	for _, a := range args {
 		switch {
 		case a == "--json":
 			asJSON = true
+		case a == "--open":
+			open = true
 		case strings.HasPrefix(a, "-"):
 			return 0, fmt.Errorf("unknown option %s", a)
 		default:
@@ -747,15 +807,16 @@ func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, s
 	// The last part is enough, like "missing-app-key", if only one ID ends with it.
 	var ids []string
 	var show func() error
-	add := func(id string, print func() error) {
+	var page string // the address on the website; empty for a service
+	add := func(id, address string, print func() error) {
 		if id == want {
-			ids, show = []string{id}, print
+			ids, show, page = []string{id}, print, address
 		} else if strings.HasSuffix(id, "/"+want) && !slices.Contains(ids, want) {
-			ids, show = append(ids, id), print
+			ids, show, page = append(ids, id), print, address
 		}
 	}
 	for i := range entries {
-		add(entries[i].ID, func() error {
+		add(entries[i].ID, website+"errors/"+entries[i].ID+"/", func() error {
 			e := &entries[i]
 			if asJSON {
 				return printHandbookJSON(stdout, jsonShow{
@@ -768,7 +829,7 @@ func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, s
 		})
 	}
 	for i := range checks {
-		add(checks[i].ID, func() error {
+		add(checks[i].ID, website+checks[i].ID+"/", func() error {
 			c := &checks[i]
 			if asJSON {
 				return printHandbookJSON(stdout, jsonShow{
@@ -781,7 +842,7 @@ func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, s
 		})
 	}
 	for i := range services {
-		add(services[i].ID, func() error {
+		add(services[i].ID, "", func() error {
 			s := &services[i]
 			if asJSON {
 				return printHandbookJSON(stdout, jsonShow{
@@ -797,7 +858,19 @@ func runShow(args []string, entries []handbook.Entry, checks []handbook.Check, s
 	case 0:
 		return 0, fmt.Errorf(`there is no entry %q. "oopsdex list" shows them all`, want)
 	case 1:
-		return exitOK, show()
+		if err := show(); err != nil {
+			return 0, err
+		}
+		if !open {
+			return exitOK, nil
+		}
+		if page == "" {
+			return 0, fmt.Errorf("%s is a service, and services have no page of their own, so --open has nothing to open", ids[0])
+		}
+		if err := openPage(page, browse, stdout); err != nil {
+			return 0, err
+		}
+		return exitOK, nil
 	}
 	return 0, fmt.Errorf("%q can mean several entries. Give the whole ID:\n  %s", want, strings.Join(ids, "\n  "))
 }
